@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fitness Tracker</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1c1917; --muted:#78716f; --line:#e7e5e4; --accent:#15803d; --accent-light:#dcfce7; --danger:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  h1 { font-size:18px; margin:0; }
+  h3 { margin:20px 0 8px; font-size:15px; }
+  nav { display:flex; gap:4px; overflow-x:auto; padding:8px 12px; background:var(--card); border-bottom:1px solid var(--line); }
+  nav button { flex:none; }
+  nav button.on { background:var(--text); color:#fff; }
+  main { padding:12px; max-width:720px; margin:0 auto; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--text); background:var(--text); color:#fff; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border-color:var(--line); }
+  button.danger { background:var(--danger); border-color:var(--danger); }
+  button:disabled { opacity:.4; cursor:default; }
+  input, select, textarea { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:100%; }
+  textarea { width:100%; min-height:70px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+  .row > * { margin:0; }
+  .muted { color:var(--muted); font-size:13px; }
+  .timer { font-size:44px; font-variant-numeric:tabular-nums; text-align:center; margin:10px 0; font-weight:600; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
+  .tile { background:var(--card); color:var(--text); border:1px solid var(--line); padding:16px 8px; font-weight:600; }
+  .tile:active { background:var(--line); }
+  .entry { border-top:1px solid var(--line); padding:10px 0; }
+  .fields { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .fields input { width:110px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:999px; background:#eee; }
+  .pill.completed { background:#dcfce7; color:#166534; }
+  .pill.scheduled { background:#dbeafe; color:#1e40af; }
+  .pill.active { background:#fef3c7; color:#92400e; }
+  ul { margin:6px 0; padding-left:20px; }
+  .comment { font-style:italic; color:var(--muted); margin:6px 0 0; }
+  .banner { background:#fef3c7; color:#92400e; padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:14px; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .dow { font-size:11px; color:var(--muted); text-align:center; padding:4px 0; }
+  .day { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; min-height:58px; padding:4px; display:flex; flex-direction:column; align-items:flex-start; gap:2px; font-size:13px; }
+  .day.today { border-color:var(--accent); }
+  .day.sel { background:var(--accent-light); }
+  .chip { font-style:normal; font-size:10px; padding:1px 5px; border-radius:4px; background:#eee; }
+  .chip.completed { background:#dcfce7; }
+  .chip.scheduled { background:#dbeafe; }
+  .chip.active { background:#fef3c7; }
+  dialog { border:none; border-radius:14px; padding:18px; width:min(420px,92vw); }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  .checkgrid label { flex-direction:row; align-items:center; color:var(--text); }
+  .login { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:10; padding:16px; }
+  .login .card { width:min(360px,100%); display:grid; gap:10px; }
+  .error { color:var(--danger); font-size:13px; min-height:18px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <form class="card" id="loginForm">
+    <h1>Fitness</h1>
+    <label>Email <input type="email" id="loginEmail" autocomplete="username" required></label>
+    <label>Password <input type="password" id="loginPassword" autocomplete="current-password" required></label>
+    <div class="error" id="loginError"></div>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+
+<header>
+  <h1>Fitness</h1>
+  <div class="row" style="gap:12px">
+    <label style="flex-direction:row;align-items:center;gap:6px">Logging as
+      <select id="who"><option>Ian</option><option>Cindy</option></select>
+    </label>
+    <button class="ghost" id="signOutBtn">Sign out</button>
+  </div>
+</header>
+
+<nav>
+  <button data-tab="log" class="on">Log</button>
+  <button data-tab="history">History</button>
+  <button data-tab="calendar">Calendar</button>
+  <button data-tab="schedule">Schedule</button>
+  <button data-tab="exercises">Exercises</button>
+</nav>
+
+<main>
+  <!-- LOG -->
+  <section data-tab="log">
+    <div class="card">
+      <div class="row">
+        <label>Date <input type="date" id="logDate"></label>
+        <span id="status" class="muted"></span>
+      </div>
+      <div class="timer" id="timer">0:00</div>
+      <div class="row" style="justify-content:center">
+        <button id="startBtn">Start workout</button>
+        <button id="endBtn" class="danger">End workout</button>
+        <button id="discardBtn" class="ghost">Discard</button>
+      </div>
+    </div>
+    <h3>Add exercises</h3>
+    <div class="tiles" id="logTiles"></div>
+    <h3>This workout</h3>
+    <div id="logEntries"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section data-tab="history" class="hidden">
+    <div class="row" style="margin-bottom:8px">
+      <h3 style="margin:0">Workout history</h3>
+      <select id="histFilter"><option value="All">Everyone</option><option>Ian</option><option>Cindy</option></select>
+    </div>
+    <div id="history"></div>
+  </section>
+
+  <!-- CALENDAR -->
+  <section data-tab="calendar" class="hidden">
+    <div class="row" style="margin-bottom:8px">
+      <button class="ghost" id="calPrev">&larr;</button>
+      <strong id="calTitle"></strong>
+      <button class="ghost" id="calNext">&rarr;</button>
+    </div>
+    <div class="cal" id="calGrid"></div>
+    <h3 id="dayTitle">Select a day</h3>
+    <div id="dayList"></div>
+  </section>
+
+  <!-- SCHEDULE -->
+  <section data-tab="schedule" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0">Plan a workout</h3>
+      <div class="row" style="margin-bottom:8px">
+        <label>Date <input type="date" id="schDate"></label>
+      </div>
+      <div class="tiles" id="schTiles"></div>
+      <div id="schEntries" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px">
+        <span class="muted">Scheduled for <span id="schWho"></span></span>
+        <button id="schSave">Save scheduled workout</button>
+      </div>
+    </div>
+    <h3>Upcoming</h3>
+    <div id="schList"></div>
+  </section>
+
+  <!-- EXERCISES -->
+  <section data-tab="exercises" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="exFormTitle">Create an exercise</h3>
+      <label>Name <input id="exName" placeholder="e.g. Plank"></label>
+      <div class="checkgrid" style="margin-top:10px;display:grid;gap:8px">
+        <div class="row"><label><input type="checkbox" id="ck-sets" checked> Sets</label><input type="number" id="dv-sets" value="3" min="0" style="width:90px"></div>
+        <div class="row"><label><input type="checkbox" id="ck-reps" checked> Reps</label><input type="number" id="dv-reps" value="10" min="0" style="width:90px"></div>
+        <div class="row"><label><input type="checkbox" id="ck-seconds"> Time (seconds)</label><input type="number" id="dv-seconds" value="30" min="0" style="width:90px"></div>
+        <div class="row"><label><input type="checkbox" id="ck-weight"> Weight (kg)</label><input type="number" id="dv-weight" value="0" step="0.5" min="0" style="width:90px"></div>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button class="ghost" id="exCancel">Cancel</button>
+        <button id="exSave">Save exercise</button>
+      </div>
+    </div>
+    <h3>Your exercises</h3>
+    <div id="exList"></div>
+  </section>
+</main>
+
+<dialog id="endDlg">
+  <h3 style="margin-top:0" id="endTitle">End workout</h3>
+  <label id="minWrap">Duration (minutes)
+    <input type="number" id="endMinutes" min="1" step="1">
+  </label>
+  <label style="margin-top:10px">Comments
+    <textarea id="endComments" placeholder="How did it go?"></textarea>
+  </label>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="ghost" id="endCancel">Cancel</button>
+    <button id="endSave">Save</button>
+  </div>
+</dialog>
+
+<!-- Same Firebase SDK version and style as the family hub -->
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+<script>
+/* ---------- 1. Firebase config ---------- */
+const firebaseConfig = {
+  apiKey: "AIzaSyAdWMg2EROojiOHX3CXV1Ji2gQZ4vvjKjQ",
+  authDomain: "fitness-hub-8514e.firebaseapp.com",
+  databaseURL: "https://fitness-hub-8514e-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "fitness-hub-8514e",
+  storageBucket: "fitness-hub-8514e.firebasestorage.app",
+  messagingSenderId: "37802253346",
+  appId: "1:37802253346:web:64f485549c9041fdd5fe7b",
+  measurementId: "G-9ZTG22YKGB"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const database = firebase.database();
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const dateStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => dateStr(new Date());
+const fmtDur = sec => {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+};
+const LABELS = { sets: "Sets", reps: "Reps", seconds: "Time (s)", weight: "Weight (kg)" };
+const ORDER = ["sets", "reps", "seconds", "weight"];
+const PRESETS = [
+  { name: "Sit-ups",  fields: { sets: 3, reps: 15 } },
+  { name: "Push-ups", fields: { sets: 3, reps: 10 } },
+  { name: "Wall sit", fields: { sets: 3, seconds: 45 } }
+];
+
+async function safe(p) { try { return await p; } catch (e) { console.error(e); alert(e.message); } }
+
+function summary(e) {
+  const v = e.values || {}, parts = [];
+  if (v.sets != null && v.reps != null) parts.push(`${v.sets}×${v.reps}`);
+  else if (v.reps != null) parts.push(`${v.reps} reps`);
+  else if (v.sets != null) parts.push(`${v.sets} sets`);
+  if (v.seconds) parts.push(fmtDur(v.seconds));
+  if (v.weight) parts.push(`${v.weight}kg`);
+  return `${e.name}${parts.length ? ": " + parts.join(", ") : ""}`;
+}
+
+/* ---------- state ---------- */
+let exercises = [], workouts = [];
+let cur = null;                 // the workout open on the Log tab
+let who = localStorage.getItem("who") || "Ian";
+let schedEntries = [];
+let exEdit = null;
+let calY = new Date().getFullYear(), calM = new Date().getMonth(), calSel = null;
+let listening = false;
+
+// Firebase stores empty arrays as nothing and null as a deleted key, so read defensively
+const normaliseWorkout = (id, w) => ({
+  id, person: w.person, status: w.status, date: w.date,
+  entries: Object.values(w.entries || {}).map(e => ({ ...e, values: e.values || {} })),
+  startedAtMs: w.startedAtMs ?? null,
+  endedAtMs: w.endedAtMs ?? null,
+  durationSec: w.durationSec ?? null,
+  comments: w.comments || ""
+});
+
+const fromDoc = w => JSON.parse(JSON.stringify({
+  id: w.id, person: w.person, status: w.status, date: w.date,
+  entries: w.entries, startedAtMs: w.startedAtMs ?? null, comments: w.comments || ""
+}));
+
+function setWho(p) { who = p; localStorage.setItem("who", p); $("#who").value = p; $("#schWho").textContent = p; }
+
+/* ---------- sign in ---------- */
+$("#loginForm").onsubmit = async e => {
+  e.preventDefault();
+  $("#loginError").textContent = "";
+  try {
+    await auth.signInWithEmailAndPassword($("#loginEmail").value.trim(), $("#loginPassword").value);
+    $("#loginPassword").value = "";
+  } catch (err) {
+    $("#loginError").textContent = err.message;
+  }
+};
+$("#signOutBtn").onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(user => {
+  $("#login").classList.toggle("hidden", !!user);
+  if (user && !listening) startListening();
+  if (!user) { listening = false; cur = null; exercises = []; workouts = []; }
+});
+
+/* ---------- data listeners ---------- */
+function startListening() {
+  listening = true;
+  database.ref("exercises").on("value", snap => {
+    const v = snap.val();
+    if (!v && !snap.metadata?.fromCache) {
+      // first run: seed the presets once
+      PRESETS.forEach(p => database.ref("exercises").push(p));
+    }
+    exercises = Object.entries(v || {})
+      .map(([id, e]) => ({ id, name: e.name, fields: e.fields || {} }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    renderAll();
+  }, err => alert("Can't read exercises: " + err.message));
+
+  database.ref("workouts").on("value", snap => {
+    const v = snap.val() || {};
+    workouts = Object.entries(v).map(([id, w]) => normaliseWorkout(id, w));
+    // resume an in-progress workout for this person after a refresh
+    if (!cur) {
+      const a = workouts.find(w => w.status === "active" && w.person === who);
+      if (a) cur = fromDoc(a);
+    }
+    renderAll();
+  }, err => alert("Can't read workouts: " + err.message));
+}
+
+const wRef = id => database.ref("workouts/" + id);
+const exRef = id => database.ref("exercises/" + id);
+
+/* ---------- writes ---------- */
+function saveEntries() {
+  if (cur && cur.id) safe(wRef(cur.id).update({ entries: cur.entries, date: cur.date }));
+}
+
+function addEntry(list, ex) {
+  list.push({ exerciseId: ex.id, name: ex.name, values: { ...ex.fields } });
+}
+
+async function startWorkout() {
+  if (!cur.entries.length) return alert("Add at least one exercise first.");
+  const startedAtMs = Date.now();
+  const date = $("#logDate").value || cur.date;
+  if (cur.id) {
+    await wRef(cur.id).update({ status: "active", startedAtMs, date, entries: cur.entries });
+  } else {
+    const r = database.ref("workouts").push();
+    await r.set({ person: cur.person, status: "active", date, entries: cur.entries,
+      startedAtMs, endedAtMs: null, durationSec: null, comments: "" });
+    cur.id = r.key;
+  }
+  cur.status = "active"; cur.startedAtMs = startedAtMs; cur.date = date;
+  renderLog();
+}
+
+function openEnd() {
+  const past = cur.status === "draft";
+  $("#endTitle").textContent = past ? "Save past workout" : "End workout";
+  $("#endMinutes").value = "";
+  $("#endComments").value = "";
+  $("#minWrap").classList.toggle("hidden", !past);
+  $("#endDlg").showModal();
+}
+
+async function saveEnd() {
+  if (!cur.entries.length) return alert("Add at least one exercise.");
+  const comments = $("#endComments").value.trim();
+  const past = cur.status === "draft";
+  let durationSec, endedAtMs = null;
+  if (past) {
+    const m = parseFloat($("#endMinutes").value);
+    if (!(m > 0)) return alert("Enter how long the workout took, in minutes.");
+    durationSec = Math.round(m * 60);
+  } else {
+    endedAtMs = Date.now();
+    durationSec = Math.round((endedAtMs - cur.startedAtMs) / 1000);
+  }
+  const data = { person: cur.person, status: "completed", date: cur.date, entries: cur.entries,
+    comments, startedAtMs: cur.startedAtMs ?? null, endedAtMs, durationSec };
+  if (cur.id) await wRef(cur.id).set(data);
+  else await database.ref("workouts").push().set(data);
+  $("#endDlg").close();
+  cur = null;
+  renderAll();
+}
+
+async function discard() {
+  if (!cur) return;
+  if (cur.status === "scheduled") {
+    if (!confirm("Unload this? It stays in your schedule.")) return;
+    cur = null;
+  } else {
+    if (!confirm("Discard this workout? This cannot be undone.")) return;
+    if (cur.id) await wRef(cur.id).remove();
+    cur = null;
+  }
+  renderAll();
+}
+
+function loadWorkout(id) {
+  const w = workouts.find(x => x.id === id);
+  if (!w) return;
+  if (cur && cur.status === "active") return alert("Finish the current workout first.");
+  setWho(w.person);
+  cur = fromDoc(w);
+  showTab("log");
+  renderAll();
+}
+
+/* ---------- rendering ---------- */
+function renderAll() {
+  makeTiles($("#logTiles"), logPick);
+  makeTiles($("#schTiles"), ex => { addEntry(schedEntries, ex); renderSchedule(); });
+  renderLog();
+  renderSchedule();
+  renderHistory();
+  renderCal();
+  renderDay();
+  renderExercises();
+}
+
+function makeTiles(box, onPick) {
+  box.innerHTML = exercises.length
+    ? exercises.map(ex => `<button class="tile" data-id="${esc(ex.id)}">${esc(ex.name)}</button>`).join("")
+    : '<p class="muted">No exercises yet. Create some in the Exercises tab.</p>';
+  box.querySelectorAll(".tile").forEach(b => b.onclick = () => onPick(exercises.find(x => x.id === b.dataset.id)));
+}
+
+function renderEntries(box, entries, onChange) {
+  if (!entries.length) { box.innerHTML = '<p class="muted">Tap exercises above to add them.</p>'; return; }
+  box.innerHTML = entries.map((e, i) => `
+    <div class="entry">
+      <div class="row"><strong>${esc(e.name)}</strong><button class="ghost" data-rm="${i}">Remove</button></div>
+      <div class="fields">
+        ${Object.keys(e.values).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(k => `
+          <label>${LABELS[k]}
+            <input type="number" min="0" step="${k === "weight" ? "0.5" : "1"}" data-i="${i}" data-k="${k}" value="${e.values[k]}">
+          </label>`).join("")}
+      </div>
+    </div>`).join("");
+  box.querySelectorAll("input").forEach(inp => inp.onchange = () => {
+    entries[+inp.dataset.i].values[inp.dataset.k] = parseFloat(inp.value) || 0;
+    onChange();
+  });
+  box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { entries.splice(+b.dataset.rm, 1); onChange(); });
+}
+
+function logPick(ex) {
+  if (!cur) cur = { id: null, person: who, status: "draft", date: $("#logDate").value || today(), entries: [], comments: "" };
+  addEntry(cur.entries, ex);
+  saveEntries();
+  renderLog();
+}
+
+function renderLog() {
+  const active = !!cur && cur.status === "active";
+  $("#status").textContent = !cur ? "Pick exercises to begin, or load a scheduled workout."
+    : active ? `Started ${new Date(cur.startedAtMs).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ${cur.person}`
+    : cur.status === "scheduled" ? `Loaded from schedule for ${cur.person}. Press Start when you begin.`
+    : `Not started · ${cur.person}. Start the timer, or save as a past workout.`;
+  $("#timer").textContent = active ? fmtDur((Date.now() - cur.startedAtMs) / 1000) : "0:00";
+  if (cur) $("#logDate").value = cur.date;
+  else if (!$("#logDate").value) $("#logDate").value = today();
+  $("#logDate").disabled = active;
+  $("#startBtn").classList.toggle("hidden", !cur || active);
+  $("#endBtn").classList.toggle("hidden", !cur || cur.status === "scheduled");
+  $("#endBtn").textContent = active ? "End workout" : "Save as past";
+  $("#discardBtn").classList.toggle("hidden", !cur);
+  renderEntries($("#logEntries"), cur ? cur.entries : [], () => { saveEntries(); renderLog(); });
+}
+
+function renderSchedule() {
+  $("#schWho").textContent = who;
+  renderEntries($("#schEntries"), schedEntries, renderSchedule);
+  const up = workouts.filter(w => w.status === "scheduled").sort((a, b) => a.date.localeCompare(b.date));
+  $("#schList").innerHTML = up.length ? up.map(w => `
+    <div class="card">
+      <div class="row"><strong>${esc(w.date)}</strong><span class="pill">${esc(w.person)}</span>
+        <span><button class="ghost" data-load="${w.id}">Load</button> <button class="ghost" data-sdel="${w.id}">Delete</button></span></div>
+      <ul>${w.entries.map(e => `<li>${esc(summary(e))}</li>`).join("")}</ul>
+    </div>`).join("") : '<p class="muted">Nothing scheduled.</p>';
+  $("#schList").querySelectorAll("[data-load]").forEach(b => b.onclick = () => loadWorkout(b.dataset.load));
+  $("#schList").querySelectorAll("[data-sdel]").forEach(b => b.onclick = () => {
+    if (!confirm("Delete this scheduled workout?")) return;
+    if (cur && cur.id === b.dataset.sdel) cur = null;
+    safe(wRef(b.dataset.sdel).remove());
+  });
+}
+
+function renderHistory() {
+  const f = $("#histFilter").value;
+  const list = workouts.filter(w => w.status === "completed" && (f === "All" || w.person === f))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.endedAtMs || 0) - (a.endedAtMs || 0));
+  $("#history").innerHTML = list.length ? list.map(w => `
+    <article class="card">
+      <div class="row">
+        <strong>${esc(w.date)}</strong><span class="pill">${esc(w.person)}</span>
+        <span class="muted">${w.durationSec ? "Duration " + fmtDur(w.durationSec) : ""}</span>
+        <button class="ghost" data-del="${w.id}">Delete</button>
+      </div>
+      <ul>${w.entries.map(e => `<li>${esc(summary(e))}</li>`).join("")}</ul>
+      ${w.comments ? `<p class="comment">${esc(w.comments)}</p>` : ""}
+    </article>`).join("") : '<p class="muted">No workouts yet.</p>';
+  $("#history").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    if (confirm("Delete this workout from history?")) safe(wRef(b.dataset.del).remove());
+  });
+}
+
+function renderCal() {
+  const first = new Date(calY, calM, 1);
+  const days = new Date(calY, calM + 1, 0).getDate();
+  const offset = (first.getDay() + 6) % 7;
+  $("#calTitle").textContent = first.toLocaleString("en-GB", { month: "long", year: "numeric" });
+  let html = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dow">${d}</div>`).join("");
+  for (let i = 0; i < offset; i++) html += "<div></div>";
+  for (let d = 1; d <= days; d++) {
+    const ds = `${calY}-${pad(calM + 1)}-${pad(d)}`;
+    const ws = workouts.filter(w => w.date === ds);
+    html += `<button class="day ${ds === today() ? "today" : ""} ${ds === calSel ? "sel" : ""}" data-d="${ds}">
+      <span>${d}</span>${ws.map(w => `<i class="chip ${w.status}">${esc(w.person)}</i>`).join("")}</button>`;
+  }
+  $("#calGrid").innerHTML = html;
+  $("#calGrid").querySelectorAll("[data-d]").forEach(b => b.onclick = () => { calSel = b.dataset.d; renderCal(); renderDay(); });
+}
+
+function renderDay() {
+  if (!calSel) { $("#dayTitle").textContent = "Select a day"; $("#dayList").innerHTML = ""; return; }
+  const ws = workouts.filter(w => w.date === calSel);
+  $("#dayTitle").textContent = new Date(calSel + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("#dayList").innerHTML = ws.length ? ws.map(w => `
+    <div class="card">
+      <div class="row"><strong>${esc(w.person)}</strong><span class="pill ${w.status}">${esc(w.status)}</span>
+        ${w.durationSec ? `<span class="muted">${fmtDur(w.durationSec)}</span>` : ""}</div>
+      <ul>${w.entries.map(e => `<li>${esc(summary(e))}</li>`).join("")}</ul>
+      ${w.comments ? `<p class="comment">${esc(w.comments)}</p>` : ""}
+    </div>`).join("") : '<p class="muted">Nothing on this day.</p>';
+}
+
+function renderExercises() {
+  $("#exList").innerHTML = exercises.length ? exercises.map(ex => `
+    <div class="card row">
+      <div><strong>${esc(ex.name)}</strong>
+        <div class="muted">${Object.entries(ex.fields).map(([k, v]) => `${LABELS[k]}: ${v}`).join(" · ")}</div></div>
+      <span><button class="ghost" data-edit="${ex.id}">Edit</button> <button class="ghost" data-exdel="${ex.id}">Delete</button></span>
+    </div>`).join("") : '<p class="muted">No exercises yet.</p>';
+  $("#exList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => {
+    const ex = exercises.find(x => x.id === b.dataset.edit);
+    exEdit = ex.id;
+    $("#exName").value = ex.name;
+    ORDER.forEach(k => {
+      $("#ck-" + k).checked = k in ex.fields;
+      $("#dv-" + k).value = ex.fields[k] ?? 0;
+    });
+    $("#exFormTitle").textContent = "Edit exercise";
+    $("#exSave").textContent = "Update exercise";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("#exList").querySelectorAll("[data-exdel]").forEach(b => b.onclick = () => {
+    if (confirm("Delete this exercise from the menu? Past workouts keep their record.")) safe(exRef(b.dataset.exdel).remove());
+  });
+}
+
+function clearExForm() {
+  exEdit = null;
+  $("#exName").value = "";
+  ORDER.forEach(k => { $("#ck-" + k).checked = k === "sets" || k === "reps"; });
+  $("#dv-sets").value = 3; $("#dv-reps").value = 10; $("#dv-seconds").value = 30; $("#dv-weight").value = 0;
+  $("#exFormTitle").textContent = "Create an exercise";
+  $("#exSave").textContent = "Save exercise";
+}
+
+async function saveExercise() {
+  const name = $("#exName").value.trim();
+  if (!name) return alert("Give it a name.");
+  const fields = {};
+  ORDER.forEach(k => { if ($("#ck-" + k).checked) fields[k] = parseFloat($("#dv-" + k).value) || 0; });
+  if (!Object.keys(fields).length) return alert("Pick at least one measure.");
+  if (exEdit) await exRef(exEdit).update({ name, fields });
+  else await database.ref("exercises").push({ name, fields });
+  clearExForm();
+}
+
+/* ---------- wiring ---------- */
+function showTab(t) {
+  document.querySelectorAll("section[data-tab]").forEach(s => s.classList.toggle("hidden", s.dataset.tab !== t));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+$("#who").onchange = e => {
+  if (cur && cur.status === "active") { alert("Finish the current workout first."); e.target.value = who; return; }
+  setWho(e.target.value);
+  cur = null;
+  const a = workouts.find(w => w.status === "active" && w.person === who);
+  if (a) cur = fromDoc(a);
+  renderAll();
+};
+
+$("#logDate").onchange = e => { if (cur) { cur.date = e.target.value; saveEntries(); } renderLog(); };
+$("#startBtn").onclick = () => safe(startWorkout());
+$("#endBtn").onclick = () => openEnd();
+$("#endSave").onclick = () => safe(saveEnd());
+$("#endCancel").onclick = () => $("#endDlg").close();
+$("#discardBtn").onclick = () => safe(discard());
+setInterval(() => { if (cur && cur.status === "active") $("#timer").textContent = fmtDur((Date.now() - cur.startedAtMs) / 1000); }, 1000);
+
+$("#histFilter").onchange = renderHistory;
+$("#calPrev").onclick = () => { const d = new Date(calY, calM - 1, 1); calY = d.getFullYear(); calM = d.getMonth(); renderCal(); };
+$("#calNext").onclick = () => { const d = new Date(calY, calM + 1, 1); calY = d.getFullYear(); calM = d.getMonth(); renderCal(); };
+
+$("#schDate").value = today();
+$("#schSave").onclick = () => safe((async () => {
+  if (!schedEntries.length) return alert("Pick at least one exercise.");
+  const date = $("#schDate").value;
+  if (!date) return alert("Pick a date.");
+  await database.ref("workouts").push().set({ person: who, status: "scheduled", date, entries: schedEntries,
+    comments: "", startedAtMs: null, endedAtMs: null, durationSec: null });
+  schedEntries = [];
+  renderSchedule();
+})());
+
+$("#exSave").onclick = () => safe(saveExercise());
+$("#exCancel").onclick = clearExForm;
+
+setWho(who);
+</script>
+</body>
+</html>
